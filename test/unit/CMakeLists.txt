@@ -15,6 +15,7 @@ set(UNIT_TEST_FILES_CPP
         tests-returnrad-corona-model.cpp
         tests-returnrad-bbody-spectra.cpp tests-returnrad-bbody-diskemission.cpp
         tests-returnrad-bbody-xillver.cpp tests-returnrad-bbody-model.cpp
+        tests-returnrad-bbody-order2.cpp
 )
 
 set(EXEC_FILES_CPP tests)

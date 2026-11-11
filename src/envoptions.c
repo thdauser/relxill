@@ -132,6 +132,15 @@ int mirrored_reflection_instead_of_xillver(void) {
   return (int) get_env_otherwise_default("RELXILL_RRAD_BBODY_MIRRORED", 0);
 }
 
+int get_from_env_rrad_bbody_order2_reflected(void) {
+  int val = (int) get_env_otherwise_default("RELXILL_RRAD_BBODY_ORDER2_REFLECTED", RRAD_ORDER2_OFF);
+  if (val < RRAD_ORDER2_OFF || val > RRAD_ORDER2_MIRROR) {
+    relxill_warning("only values between 0 and 2 are allowed for RELXILL_RRAD_BBODY_ORDER2_REFLECTED");
+    return RRAD_ORDER2_OFF;
+  }
+  return val;
+}
+
 
 void print_env_options(void) {
   suppress_env_reporting = 1;
@@ -146,6 +155,7 @@ void print_env_options(void) {
   printf("  RELXILL_RRAD_BBODY_TPROFILE = %d\n", get_from_env_rrad_bbody_tprofile());
   printf("  RELXILL_RRAD_BBODY_IONGRAD  = %d\n", use_iongrad_relxillbb());
   printf("  RELXILL_RRAD_BBODY_MIRRORED = %d\n", mirrored_reflection_instead_of_xillver());
+  printf("  RELXILL_RRAD_BBODY_ORDER2_REFLECTED = %d\n", get_from_env_rrad_bbody_order2_reflected());
   printf("  RELXILL_CONSTANT_DENSITY    = %d\n", constantDiskDensity());
   printf("  RELLINE_PHYSICAL_NORM       = %d\n", do_not_normalize_relline());
   printf("  RELXILL_NUM_RZONES          = %d\n", get_from_env_relline_num_zones());

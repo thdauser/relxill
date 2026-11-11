@@ -40,6 +40,15 @@ int use_iongrad_relxillbb(void);
 
 int mirrored_reflection_instead_of_xillver(void);
 
+/** test mode for the 2nd order of the returning radiation of relxillBB (RELXILL_RRAD_BBODY_ORDER2_REFLECTED): the
+    returning flux of the order-1 emission of each zone is re-emitted as a mirror (see Relreturn_BlackBody.cpp,
+    calc_returned_order1_emission); the order-1 emission is the xillver reflection (RRAD_ORDER2_REFLECTED) or the
+    returning flux itself (RRAD_ORDER2_MIRROR) **/
+#define RRAD_ORDER2_OFF 0
+#define RRAD_ORDER2_REFLECTED 1
+#define RRAD_ORDER2_MIRROR 2
+int get_from_env_rrad_bbody_order2_reflected(void);
+
 int constantDiskDensity(void);
 
 /** check if we should return the relline/relconv physical norm from ENV **/

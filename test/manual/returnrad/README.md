@@ -24,6 +24,9 @@ The tests are unit tests (`bin/tests "[rrad-bbody]"`). The former manual tests o
   spectra of `relxillBB_NS` with the mirrored returning radiation, direct (dotted), 1st order (dashed), and 1st + 2nd
   order (solid), for each zone (colors) and integrated over the zones (black); the run with
   `RELXILL_RRAD_BBODY_ORDER=2` contains the 1st and the 2nd order, as the model returns the sum of all orders
+- `plot_order2_reflected.sl`: the 2nd order of the returning radiation (`RELXILL_RRAD_BBODY_ORDER2_REFLECTED`, re-emitted
+  as a mirror), returned reflection vs. returned mirror vs. order 1, for the mock table (`plots/relxillBB_order2_reflected_*.pdf`,
+  results in `order2_reflected.md`); run with `isis-script plot_order2_reflected.sl` (about 30 s)
 - further plot scripts: `plot_higher_order_rrad.sl` (higher orders of the mirrored returning radiation) and
   `plot_iongradient_return.sl` (ionization gradient), run with `isis-script <script>`
 - all plots are stored in `plots/`

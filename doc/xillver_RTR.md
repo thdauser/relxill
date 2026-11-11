@@ -114,6 +114,18 @@ future version will also include A_Fe (`A_Fe`). The following needs to change in
   interpolated at a fixed `radindex` (see "The spin defines the zones"): either the table is read at the same tabulated
   spin as the returning radiation, or the interpolation accounts for the change of the zones.
 
+## The 2nd order of the returning radiation
+
+With `RELXILL_RRAD_BBODY_ORDER=2`, the returning spectrum of each zone returns again unchanged (mirror), and the sum
+of both orders is reflected with the order-1 table (only N_xill changes). The test mode
+`RELXILL_RRAD_BBODY_ORDER2_REFLECTED` (see `doc/environment_variables.md`) keeps the order-1 reflection and re-emits
+the 2nd-order flux as a mirror, returning either the xillver reflection of the zones (`=1`) or the mirror (`=2`). For
+the mock table (a = 0.998), the returned reflection adds about 0.46 of the returned mirror to the incident flux of the
+zones (+4-15% vs. +8-32%). The 2nd order dominates the observed spectrum above about 20-30 keV (the hard tail of
+the inner zones), and changes the soft incident spectrum below 0.5 keV (returned soft lines). How the reflection of
+the 2nd order differs from the mirror needs xillver runs with these incident spectra. Details and plots:
+`test/manual/returnrad/order2_reflected.md`.
+
 ## Open questions for the table design
 
 Each xillver spectrum takes days to calculate, so the number of spectra (zones × inclinations × the grid of
