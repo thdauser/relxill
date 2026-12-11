@@ -1,15 +1,15 @@
 #!/usr/bin/env isis-script
 
 %% 2nd order of the returning radiation of relxillBB for the mock table (a = 0.998, kTbb = 2 keV, logxi = 2,
-%% logN = 18), with RELXILL_RRAD_BBODY_ORDER2_REFLECTED: order 1 (xillver reflection of F_1, the returning flux of the
-%% primary) vs. order 1 + the returned mirror (=2, F_2 = R[F_1]) vs. order 1 + the returned reflection (=1,
-%% F_2 = R[X(F_1)]). The reflection of F_2 is not tabulated, so F_2 is re-emitted as a mirror (upper limit), and N_xill
-%% of the order-1 reflection is the one of F_1. See order2_reflected.md and doc/environment_variables.md. Plots:
-%%  - plots/relxillBB_order2_reflected_nxill.pdf: energy flux (N_xill) of the incident spectrum F_1 + F_2 of each zone,
+%% logN = 18), with RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT: order 1 (xillver reflection of F_1, the returning flux of the
+%% primary) vs. order 1 + mirrored-order1 (F_2 = R[F_1]) vs. order 1 +
+%% reflected-order1 (F_2 = R[X(F_1)]). The reflection of F_2 is not tabulated, so F_2 is re-emitted as a mirror (upper limit), and N_xill
+%% of the order-1 reflection is the one of F_1. See order2_incident.md and doc/environment_variables.md. Plots:
+%%  - plots/relxillBB_order2_nxill.pdf: energy flux (N_xill) of the incident spectrum F_1 + F_2 of each zone,
 %%    and ratio to F_1
-%%  - plots/relxillBB_order2_reflected_incident.pdf: incident spectra F_1 + F_2 of some zones (normalized by N_xill of
+%%  - plots/relxillBB_order2_incident.pdf: incident spectra F_1 + F_2 of some zones (normalized by N_xill of
 %%    F_1), and ratio to F_1
-%%  - plots/relxillBB_order2_reflected_observed.pdf: observed spectrum (direct + reflected, and reflected) for the
+%%  - plots/relxillBB_order2_observed.pdf: observed spectrum (direct + reflected, and reflected) for the
 %%    inclinations 20, 40, 60, 80 deg, and ratio to order 1
 %% The numbers of the plots are printed (energy fluxes and N_xill relative to order 1).
 
@@ -31,8 +31,8 @@ variable incl_rframe = 40.0;  %% the rest-frame spectra do not depend on the inc
 variable incls = [20.0, 40.0, 60.0, 80.0];
 variable zones_incident = [0, 10, 20, 35, 49];
 
-variable modes = ["order1", "mirror2", "refl2"];
-variable mode_labels = ["order 1", "+ returned mirror", "+ returned reflection"];
+variable modes = ["order1", "mirrored-order1", "reflected-order1"];
+variable mode_labels = ["order 1", "+ mirrored-order1", "+ reflected-order1"];
 variable mode_lines = [2, 1, 0];  %% dotted, dashed, solid
 variable mode_cols = ["black", CB_COLOR_SCHEME_NB[1], CB_COLOR_SCHEME_NB[0]];
 
@@ -45,16 +45,16 @@ define set_mode(mode){
    putenv("RELXILL_RRAD_BBODY_MIRRORED=0");
    putenv("RELXILL_RRAD_BBODY_ORDER=1");
    switch(mode)
-   { case "order1":  putenv("RELXILL_RRAD_BBODY_ORDER2_REFLECTED=0"); }
-   { case "mirror2": putenv("RELXILL_RRAD_BBODY_ORDER2_REFLECTED=2"); }
-   { case "refl2":   putenv("RELXILL_RRAD_BBODY_ORDER2_REFLECTED=1"); }
+   { case "order1":           putenv("RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT=off"); }
+   { case "mirrored-order1":  putenv("RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT=mirrored-order1"); }
+   { case "reflected-order1": putenv("RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT=reflected-order1"); }
    { vmessage(" *** error: unknown mode %s", mode); exit(1); }
 }
 
 define reset_env(){
    putenv("RELXILL_WRITE_FILES=0");
    putenv("RELXILL_RRAD_BBODY_ORDER=1");
-   putenv("RELXILL_RRAD_BBODY_ORDER2_REFLECTED=0");
+   putenv("RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT=off");
    putenv("RELXILL_RRAD_BBODY_MIRRORED=0");
 }
 
@@ -127,10 +127,10 @@ define plot_nxill(){
    pl_n.title(sprintf("\mbox{relxillBB, $a = %.3f$, $kT_\mathrm{bb} = %.0f$\,keV: incident spectrum $F_1 + F_2$ of the zones}"R,
 		      spin, Tin); size="\footnotesize"R);
 
-   xfig_multiplot(pl_n, pl_r).render(dir_plots + ff + "_order2_reflected_nxill.pdf");
+   xfig_multiplot(pl_n, pl_r).render(dir_plots + ff + "_order2_nxill.pdf");
 
-   vmessage("\n N_xill of the incident spectrum F_1 + F_2 relative to F_1 (zone, r_mid, returned mirror, "
-	    + "returned reflection, ratio of the 2nd orders):");
+   vmessage("\n N_xill of the incident spectrum F_1 + F_2 relative to F_1 (zone, r_mid, mirrored-order1, "
+	    + "reflected-order1, ratio of the 2nd orders):");
    variable ii;
    _for ii(0, length(rmid)-1){
       variable rm = nx[1].nxill[ii]/nx[0].nxill[ii], rr = nx[2].nxill[ii]/nx[0].nxill[ii];
@@ -178,12 +178,12 @@ define plot_incident(){
    }
    pl_s.add_object(xfig_new_legend(labs, cols, 0, 2, 0.6; labelsize="\footnotesize"R), 0.03, 0.03, -0.5, -0.5; world0);
    pl_s.add_object(xfig_new_legend(mode_labels, "black", mode_lines, 2, 0.8; labelsize="\footnotesize"R),
-		   0.97, 0.97, 0.5, 0.5; world0);
+		   0.97, 0.03, 0.5, -0.5; world0);
    pl_s.title("\mbox{Incident spectrum $F_1 + F_2$ of the zones}"R; size="\footnotesize"R);
 
-   xfig_multiplot(pl_s, pl_r).render(dir_plots + ff + "_order2_reflected_incident.pdf");
+   xfig_multiplot(pl_s, pl_r).render(dir_plots + ff + "_order2_incident.pdf");
 
-   vmessage("\n Incident spectrum F_1 + F_2 relative to F_1, at 10 and 20 kTbb (zone, returned mirror, returned reflection):");
+   vmessage("\n Incident spectrum F_1 + F_2 relative to F_1, at 10 and 20 kTbb (zone, mirrored-order1, reflected-order1):");
    _for ii(0, length(zones_incident)-1){
       iz = zones_incident[ii];
       variable e;
@@ -233,7 +233,7 @@ define plot_observed(){
    variable emn = 0.5*(elo+ehi);
    variable efac = emn^2/(ehi-elo);
 
-   vmessage("\n Observed energy flux relative to order 1 (returned mirror / returned reflection) in the bands [keV]: "
+   vmessage("\n Observed energy flux relative to order 1 (mirrored-order1 / reflected-order1) in the bands [keV]: "
 	    + strjoin(array_map(String_Type, &sprintf, "%g-%g", bands_lo, bands_hi), ", "));
 
    variable plots = Struct_Type[length(incls)];
@@ -270,9 +270,10 @@ define plot_observed(){
       plots[ii] = xfig_multiplot(pl_s, pl_r);
    }
 
+   variable title_lab = xfig_new_text("\mbox{$a = 0.998$, $kT_\mathrm{bb} = 2$\,keV: direct + reflected (thick), reflected (thin)}"R;size="\small",x0=20);
    variable c = xfig_new_hbox_compound(plots[0], plots[1], plots[2], plots[3], 0.5);
-   c = xfig_new_vbox_compound(xfig_new_text("\mbox{relxillBB, $a = 0.998$, $kT_\mathrm{bb} = 2$\,keV: direct + reflected (thick), reflected (thin)}"R; size="\small"R), c, 0.3);
-   c.render(dir_plots + ff + "_order2_reflected_observed.pdf");
+   c = xfig_new_vbox_compound(title_lab, c,0.3);
+   c.render(dir_plots + ff + "_order2_observed.pdf");
 }
 
 reset_env();

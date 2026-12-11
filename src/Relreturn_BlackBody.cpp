@@ -551,9 +551,9 @@ returnSpec2D* spec_returnrad_blackbody(double* ener, int nener,
 
     // 4 - returning radiation of exactly this primary, and both on the output grid (bin integrated spectra)
     int num_rrad_order = get_from_env_rrad_bbody_order();
-    if (get_from_env_rrad_bbody_order2_reflected() != RRAD_ORDER2_OFF && num_rrad_order != 1) {
+    if (get_from_env_rrad_bbody_switch_order2_incident() != RRAD_ORDER2_INCIDENT_OFF && num_rrad_order != 1) {
         // the 2nd order is added by calc_returned_order1_emission() in relxillbb_kernel, so only the 1st order here
-        relxill_warning("RELXILL_RRAD_BBODY_ORDER2_REFLECTED=1 is calculated on top of the 1st order: "
+        relxill_warning("RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT adds the 2nd order on top of order 1: "
                         "using RELXILL_RRAD_BBODY_ORDER=1");
         num_rrad_order = 1;
     }
@@ -1097,8 +1097,8 @@ static bool is_boost_primary_only(double boost) {
  *
  * All files are fluxes: in the rest frame the flux emitted by the zone (angle-averaged, independent of the observer),
  * observed the flux seen by the observer. The rest-frame spectra are therefore not the intensities that are convolved
- * (see @ref xillver_angular_dependence). With RELXILL_RRAD_BBODY_ORDER2_REFLECTED, the spectra of the zones include the
- * re-emitted (mirrored) 2nd order (rframe-bbodyRet-order2, see calc_returned_order1_emission).
+ * (see @ref xillver_angular_dependence). With RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT, the spectra of the zones
+ * include the re-emitted (unchanged) 2nd order (rframe-bbodyRet-order2, see calc_returned_order1_emission).
  */
 static void write_bbret_diagnose_outfiles(const VecD_2D &specZonesConvOutput,
                                           const VecD_2D &specZonesReflectedFlux,
@@ -1189,12 +1189,13 @@ static void set_xill_param_from_iongrad(xillParam &xill_param_zone, const IonGra
 }
 
 /**
- * @brief Test mode for the 2nd order of the returning radiation (RELXILL_RRAD_BBODY_ORDER2_REFLECTED): the returning
- * flux of the order-1 emission of each zone, i.e., the 2nd-order flux incident on the zone, F_2 = R[E(F_1)], with
- * F_1 = specRet (order 1).
+ * @brief Test mode for the 2nd order of the returning radiation (RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT): the
+ * returning flux of the order-1 emission of each zone, i.e., the 2nd-order flux incident on the zone, F_2 = R[E(F_1)],
+ * with F_1 = specRet (order 1).
  *
- * The emission E of a zone is the angle-averaged xillver reflection of F_1 (calc_zone_xillver_angle_averaged_reflected_flux,
- * as rframe-reflect), or F_1 itself if emit_mirror is true (then F_2 is the 2nd order of RELXILL_RRAD_BBODY_ORDER=2).
+ * The emission E of a zone is the angle-averaged xillver reflection of F_1 ("reflected-order1",
+ * calc_zone_xillver_angle_averaged_reflected_flux, as rframe-reflect), or F_1 itself if emit_mirror is true
+ * ("mirrored-order1", or RELXILL_RRAD_BBODY_MIRRORED=1; then F_2 is the 2nd order of RELXILL_RRAD_BBODY_ORDER=2).
  * It is converted to ph/s/keV/cm² on the bbody energy grid and returned with the same transfer as the primary
  * (get_returnrad_specs). The reflection of F_2 is not tabulated: the model re-emits F_2 as a mirror (see
  * relxillbb_kernel), and N_xill of the order-1 reflection stays the one of F_1.
@@ -1208,7 +1209,7 @@ static void set_xill_param_from_iongrad(xillParam &xill_param_zone, const IonGra
  * @param returnSpec        returning spectra of the zones (order 1)
  * @param xill_param        xillver parameters of the model (boost is ignored)
  * @param ion_gradient      ionization gradient of the order-1 returning radiation (nullptr: no ionization gradient)
- * @param emit_mirror       the emission of the zones is F_1 (mirror) instead of its xillver reflection
+ * @param emit_mirror       the emission of the zones is F_1 itself instead of its xillver reflection
  * @param spin, rin, rout   parameters of the returning-radiation zones, as in spec_returnrad_blackbody()
  *
  * @return F_2 [cts/bin on returnSpec->ener] of each zone
@@ -1334,9 +1335,10 @@ void relxillbb_kernel(const XspecSpectrum &spectrum,
 
     // test mode: 2nd-order flux incident on the zones, the returned order-1 emission (re-emitted as a mirror below)
     VecD_2D specRetOrder2;
-    const int order2_mode = get_from_env_rrad_bbody_order2_reflected();
-    if (order2_mode != RRAD_ORDER2_OFF && !is_boost_primary_only(xill_param->boost)) {
-        const bool emit_mirror = mirrored_reflection_instead_of_xillver() || order2_mode == RRAD_ORDER2_MIRROR;
+    const int order2_mode = get_from_env_rrad_bbody_switch_order2_incident();
+    if (order2_mode != RRAD_ORDER2_INCIDENT_OFF && !is_boost_primary_only(xill_param->boost)) {
+        const bool emit_mirror =
+            mirrored_reflection_instead_of_xillver() || order2_mode == RRAD_ORDER2_INCIDENT_MIRRORED_ORDER1;
         specRetOrder2 = calc_returned_order1_emission(returnSpec, *xill_param,
                                                       use_iongrad_relxillbb() ? &ion_gradient : nullptr,
                                                       emit_mirror, rel_param->a, rel_param->rin, rel_param->rout,

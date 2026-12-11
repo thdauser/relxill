@@ -16,10 +16,10 @@ This file is part of the RELXILL model code.
     Copyright 2022 Thomas Dauser, Remeis Observatory & ECAP
 */
 
-// Unit tests of the test mode RELXILL_RRAD_BBODY_ORDER2_REFLECTED (2nd order of the returning radiation of relxillBB:
-// the order-1 emission of each zone, its xillver reflection (=1) or the mirror (=2), returns to the disk and is
-// re-emitted as a mirror; calc_returned_order1_emission() in src/Relreturn_BlackBody.cpp). Run with
-// bin/tests "[order2]".
+// Unit tests of the test mode RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT (2nd order of the returning radiation of
+// relxillBB): the incident spectrum of the 2nd order is the returning radiation of the xillver reflection of order 1
+// ("reflected-order1") or of order 1 re-emitted unchanged ("mirrored-order1"); the 2nd order is re-emitted unchanged
+// (calc_returned_order1_emission() in src/Relreturn_BlackBody.cpp). Run with bin/tests "[order2]".
 
 #include "catch2/catch_amalgamated.hpp"
 #include "LocalModel.h"
@@ -47,7 +47,7 @@ constexpr double ROUT_ORDER2 = 1000.0;
 
 const std::vector<std::string> ENV_ORDER2 = {"RELXILL_RRAD_BBODY_ORDER",
                                              "RELXILL_RRAD_BBODY_MIRRORED",
-                                             "RELXILL_RRAD_BBODY_ORDER2_REFLECTED"};
+                                             "RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT"};
 
 // unsets the environment variables of the returning radiation when the test ends (also if it fails)
 struct EnvGuardOrder2 {
@@ -103,7 +103,7 @@ double model_energy_flux(const XspecSpectrum &spec, double emin = 0.1, double em
 double model_refl_energy_flux(LocalModel &lmod, XspecSpectrum &spec, const char *order, const char *order2_mode,
                               const char *mirrored, double emin = 0.1, double emax = 1000.0) {
   setenv("RELXILL_RRAD_BBODY_ORDER", order, 1);
-  setenv("RELXILL_RRAD_BBODY_ORDER2_REFLECTED", order2_mode, 1);
+  setenv("RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT", order2_mode, 1);
   setenv("RELXILL_RRAD_BBODY_MIRRORED", mirrored, 1);
   lmod.eval_model(spec);
   return model_energy_flux(spec, emin, emax);
@@ -201,9 +201,9 @@ TEST_CASE (
   XspecSpectrum spec = default_spec.get_xspec_spectrum();
   lmod.set_par(XPar::boost, -1);
 
-  double flux_order2 = model_refl_energy_flux(lmod, spec, "2", "0", "1");
-  double flux_returned_refl = model_refl_energy_flux(lmod, spec, "1", "1", "1");
-  double flux_returned_mirror = model_refl_energy_flux(lmod, spec, "1", "2", "1");
+  double flux_order2 = model_refl_energy_flux(lmod, spec, "2", "off", "1");
+  double flux_returned_refl = model_refl_energy_flux(lmod, spec, "1", "reflected-order1", "1");
+  double flux_returned_mirror = model_refl_energy_flux(lmod, spec, "1", "mirrored-order1", "1");
 
   REQUIRE(flux_order2 > 1e-8);
   REQUIRE(flux_returned_refl == Catch::Approx(flux_order2).epsilon(1e-4));
@@ -225,9 +225,9 @@ TEST_CASE (
   lmod.set_par(XPar::boost, -1);
 
   for (const auto &band : std::vector<std::pair<double, double>>{{0.1, 1000.0}, {30.0, 100.0}}) {
-    double flux_order1 = model_refl_energy_flux(lmod, spec, "1", "0", "0", band.first, band.second);
-    double flux_refl = model_refl_energy_flux(lmod, spec, "1", "1", "0", band.first, band.second);
-    double flux_mirror = model_refl_energy_flux(lmod, spec, "1", "2", "0", band.first, band.second);
+    double flux_order1 = model_refl_energy_flux(lmod, spec, "1", "off", "0", band.first, band.second);
+    double flux_refl = model_refl_energy_flux(lmod, spec, "1", "reflected-order1", "0", band.first, band.second);
+    double flux_mirror = model_refl_energy_flux(lmod, spec, "1", "mirrored-order1", "0", band.first, band.second);
 
     INFO(band.first << "-" << band.second << " keV: reflection relative to order 1: + returned mirror: "
                     << flux_mirror / flux_order1 << ", + returned reflection: " << flux_refl / flux_order1);
@@ -253,7 +253,7 @@ TEST_CASE (
   LocalModel lmod(ModelName::relxillBB);
   DefaultSpec default_spec{};
   XspecSpectrum spec = default_spec.get_xspec_spectrum();
-  setenv("RELXILL_RRAD_BBODY_ORDER2_REFLECTED", "1", 1);
+  setenv("RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT", "reflected-order1", 1);
 
   lmod.set_par(XPar::boost, -1);
   lmod.eval_model(spec);
@@ -281,8 +281,8 @@ TEST_CASE (
   XspecSpectrum spec = default_spec.get_xspec_spectrum();
   lmod.set_par(XPar::boost, -1);
 
-  double flux_order1 = model_refl_energy_flux(lmod, spec, "1", "1", "0");
-  double flux_order2 = model_refl_energy_flux(lmod, spec, "2", "1", "0");
+  double flux_order1 = model_refl_energy_flux(lmod, spec, "1", "reflected-order1", "0");
+  double flux_order2 = model_refl_energy_flux(lmod, spec, "2", "reflected-order1", "0");
 
   REQUIRE(flux_order1 > 1e-8);
   REQUIRE(flux_order2 == Catch::Approx(flux_order1).epsilon(1e-10));

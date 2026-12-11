@@ -25,29 +25,28 @@ All variables are optional and fall back to their default values if unset.
 | `RELXILL_CONSTANT_DENSITY` | 0 | 0, 1 | Use constant disk density |
 | `RELLINE_PHYSICAL_NORM` | 0 | 0, 1 | Return the physical normalization for relline/relconv |
 
-## Blackbody Return Radiation
+## Blackbody Return Radiation (relxillBB)
 
-| Variable                      | Default | Values | Description                                                                                                                                                     |
-|-------------------------------|---------|--------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `RELXILL_RRAD_BBODY_ORDER`    | 1       | 0–3    | Order of the blackbody return radiation calculation                                                                                                             |
-| `RELXILL_RRAD_BBODY_TPROFILE` | 1       | 1–3    | Temperature profile of the disk for blackbody return radiation: 1 = alpha disk (zero torque), 2 = diskbb, 3 = Novikov-Thorne (see \ref returnrad_disk_emission) |
-| `RELXILL_BBRET_NOREFL`        | 0       | 0, 1   | Skip xillver reflection calculation for blackbody return radiation                                                                                              |
-| `RELXILL_RRAD_BBODY_MIRRORED` | 0       | 0, 1   | Testing: the returning radiation is mirrored (re-emitted with the same spectrum, isotropic intensity) instead of reflected with xillver                         |
-| `RELXILL_RRAD_BBODY_IONGRAD`  | 0       | 0, 1   | Use the ionization gradient calculated from the returning radiation of the zones for the xillver reflection                                                     |
-| `RELXILL_RRAD_BBODY_ORDER2_REFLECTED` | 0 | 0–2 | Testing (relxillBB): 2nd order of the returning radiation re-emitted as a mirror on top of the order-1 reflection; 1 = the returned xillver reflection of the zones, 2 = the returned mirror; sets `RELXILL_RRAD_BBODY_ORDER=1` (see below) |
+| Variable                                    | Default | Values                                  | Description                                                                                       |
+|---------------------------------------------|---------|-----------------------------------------|---------------------------------------------------------------------------------------------------|
+| `RELXILL_RRAD_BBODY_TPROFILE`               | 1       | 1, 2, 3                                 | Temperature profile of the disk: 1 = alpha disk (zero torque), 2 = diskbb, 3 = Novikov-Thorne (see \ref returnrad_disk_emission) |
+| `RELXILL_RRAD_BBODY_IONGRAD`                | 0       | 0, 1                                    | Use the ionization gradient calculated from the returning radiation of the zones                  |
+| `RELXILL_RRAD_BBODY_ORDER`                  | 1       | 0–3                                     | Number of orders of the returning radiation (0 = none). Only 1 is fully implemented, see below    |
+| `RELXILL_RRAD_BBODY_MIRRORED`               | 0       | 0, 1                                    | Testing: the zones re-emit their incident spectrum unchanged (mirror) instead of its xillver reflection |
+| `RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT` | off     | off, reflected-order1, mirrored-order1  | Testing: adds a 2nd order on top of order 1, with the selected incident spectrum, see below       |
 
-With `RELXILL_RRAD_BBODY_ORDER=N`, the incident spectrum of each zone is the sum of the orders 1..N, where order k+1 is
-the returning radiation of order k re-emitted unchanged (a mirror with albedo 1), and this sum is reflected (N_xill of
-the sum, with the table of the order-1 incident spectra), i.e., the shape of the higher orders does not enter the
-reflection.
+**Orders.** Only `ORDER=1` is fully implemented: the returning radiation of the disk emission is reflected with
+xillver. Higher orders need a xillver table for their incident spectra, which does not exist yet. With `ORDER>1` they
+are added to the order-1 incident spectrum, which only increases its normalization (N_xill); their spectral shape is
+lost. With `MIRRORED=1` no xillver table is needed, so any number of orders is consistent; this is used to calculate
+the incident spectra for the xillver table.
 
-`RELXILL_RRAD_BBODY_ORDER2_REFLECTED` (test mode for the mock table `xillverRTR_v0.3.fits`) separates the orders:
-order 1 is the xillver reflection of the returning flux \f$F_1\f$ of the primary (N_xill of \f$F_1\f$), and the
-2nd-order flux incident on each zone, \f$F_2 = R[E(F_1)]\f$, is re-emitted as a mirror (its reflection is not
-tabulated, so this is an upper limit). The emission \f$E\f$ of the zones that returns is the angle-averaged xillver
-reflection of \f$F_1\f$ (`=1`) or \f$F_1\f$ itself (`=2`, the same \f$F_2\f$ as `RELXILL_RRAD_BBODY_ORDER=2`); see
-`calc_returned_order1_emission()` in `src/Relreturn_BlackBody.cpp`. Approximations: the returning fractions assume an
-isotropic emitter (the angle dependence of the reflected intensity is neglected for `=1`), and the 2nd order is
-mirrored. The returned emission is calculated for |boost| = 1. With `RELXILL_RRAD_BBODY_MIRRORED=1`, order 1 is also
-mirrored, and both values give the same model as `RELXILL_RRAD_BBODY_ORDER=2`. Results:
-`test/manual/returnrad/order2_reflected.md`.
+**`SWITCH_ORDER2_INCIDENT`** (with `ORDER=1`, for the mock table `xillverRTR_v0.3.fits`). Order 1 is unchanged. In
+addition, the zones receive a 2nd-order incident spectrum, the returning radiation of
+
+- `reflected-order1`: the xillver reflection of order 1 (the physical case),
+- `mirrored-order1`: order 1 re-emitted unchanged (the 2nd order of `ORDER=2`).
+
+There is no xillver table for this 2nd-order incident spectrum, so the zones re-emit it unchanged, with its spectral
+shape. Implementation: `calc_returned_order1_emission()` in `src/Relreturn_BlackBody.cpp`; results:
+`test/manual/returnrad/order2_incident.md`.

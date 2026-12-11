@@ -15,7 +15,7 @@ define getFilenameStruct(){
       specPri  = sprintf(fbase, "rframe-bbodyEmit" ),      %% primary BBody flux (rest-frame)
       xillRefl = sprintf(fbase, "rframe-reflect" ),  %% reflected xillver flux (angle-averaged), scaled with |boost| (rest-frame)
       mirrorRefl = sprintf(fbase, "rframe-mirror-reflect" ),  %% mirrored returning flux, |boost| * specRet (rest-frame)
-      %% only with RELXILL_RRAD_BBODY_ORDER2_REFLECTED: 2nd-order flux incident on the zone, the returning flux of the
+      %% only with RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT: 2nd-order flux incident on the zone, the returning flux of the
       %% order-1 emission (re-emitted as a mirror, included in xillRefl/mirrorRefl and the observed files)
       specRetOrder2 = sprintf(fbase, "rframe-bbodyRet-order2" )
    }
