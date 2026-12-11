@@ -683,10 +683,11 @@ static void calc_rr_bbspec_ring(VecD& spec,
             rebin_mean_flux_shifted(ener, nener, spec_r, spec_pri[ii], 1./dat->tabData->gmin[irad][ii]);
         }
 
-        // apply the correct fractions and add it to the zone output spectrum
+        // apply the transfer function and add it to the zone output spectrum; tf_r[irad][ii] already contains the
+        // returning fraction f_ret[ii] (tf_r = frac_e * f_ret * A_e/A_i in the table), as in calc_rrad_emis_corona
         for (int jj = 0; jj < nener; jj++)
         {
-            spec[jj] += spec_r[jj] * dat->tabData->f_ret[ii] * dat->tf_r[irad][ii];
+            spec[jj] += spec_r[jj] * dat->tf_r[irad][ii];
         }
     }
     assert_double_array_isnormal(spec.data(), nener);
