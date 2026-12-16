@@ -1059,17 +1059,23 @@ void check_and_reset_value(double* ptr_val, double val_ref, const char* param_na
     }
 }
 
+// The incident spectra of the xillverRTR table are calculated for a disk from the ISCO to RMAX_RELRET, so for relxillBB
+// Rin = ISCO (following the spin) and Rout = RMAX_RELRET are always enforced.
 // The current xillverRTR table (v0.3) is a mock version, calculated for a single parameter set. Until the final table
-// (with kTbb, logxi, logN, the spin, and later A_Fe as parameters) is available, these values are enforced for relxillBB (kTbb is
+// (with kTbb, logxi, logN, the spin, and later A_Fe as parameters) is available, also these values are enforced (kTbb is
 // fixed by the parameter limits in lmodel_relxill_devel.dat).
 void check_parameter_bounds_relxillbb(xillParam* xill_param,relParam* rel_param)
 {
     if (rel_param->model_type == MOD_TYPE_RELXILLBB) {
+        // mock table v0.3
         check_and_reset_value(&rel_param->a, 0.998, "a");
-        check_and_reset_value(&rel_param->rin, kerr_rms(0.998), "Rin");
-        check_and_reset_value(&rel_param->rout, 1000, "Rout");
         check_and_reset_value(&xill_param->lxi, 2, "logxi");
         check_and_reset_value(&xill_param->dens, 18, "logN");
+
+        // as the xillver-reflection spectrum depends on the assumptions on the primary spectrum, we currently
+        // assume that alwaysw Rin=RISCO. This is enforced by the model itself, but add an additional check here
+        check_and_reset_value(&rel_param->rin, kerr_rms(rel_param->a), "Rin");
+        check_and_reset_value(&rel_param->rout, RMAX_RELRET, "Rout");
     }
 }
 
