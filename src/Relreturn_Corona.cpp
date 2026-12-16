@@ -146,11 +146,11 @@ emisProfile* calc_rrad_emis_corona(const returningFractions *ret_fractions, rrad
   emisProfile* emis_return = new_emisProfile(ret_fractions->rad.data(), ret_fractions->nrad, status); // ret_fractions->rad is not owned by emisReturn
 
   for (int i_rad_incident = 0; i_rad_incident < nrad; i_rad_incident++) {
-    int ind_table_ro = ret_fractions->irad[i_rad_incident];
+    int ind_table_ro = ret_fractions->ind_rad_table[i_rad_incident];
 
     for (int i_rad_emitted = 0; i_rad_emitted < nrad; i_rad_emitted++) {
 
-      int ind_table_re = ret_fractions->irad[i_rad_emitted];
+      int ind_table_re = ret_fractions->ind_rad_table[i_rad_emitted];
 
       double corr_factor_gshift = (corr_factors != nullptr)
                                   ? corr_factors->corrfac_gshift[i_rad_emitted] : 1.0;

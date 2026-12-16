@@ -305,3 +305,64 @@ TEST_CASE (
 
   delete_returnSpec2D(&returnSpec);
 }
+
+// the returning spectrum from one emitting ring at one incident ring must not depend on Rin, as long as both rings
+// lie inside the disk (and neither is the zone of Rin): tests that the trimmed zones of the model are mapped correctly
+// to the zones of the table (returningFractions::irad)
+TEST_CASE (
+"returning radiation: spectrum of one ring pair does not depend on Rin"
+,
+"[rrad-bbody][spectra]"
+)
+ {
+  int status = EXIT_SUCCESS;
+  const double spin = 0.998;
+
+  int nener_bb;
+  double *ener_bb;
+  get_std_bbody_energy_grid(&nener_bb, &ener_bb, &status);
+
+  const int nener = 300;
+  double ener[nener + 1];
+  get_log_grid(ener, nener + 1, 0.01, 100.0);
+
+  returningFractions *dat_isco = get_rrad_fractions(spin, kerr_rms(spin), RMAX_RELRET, &status);
+  returningFractions *dat_rin = get_rrad_fractions(spin, 5.0, RMAX_RELRET, &status);
+  REQUIRE(status == EXIT_SUCCESS);
+  const int offset = dat_rin->ind_rad_table[0] - dat_isco->ind_rad_table[0];
+  REQUIRE(offset > 0);
+
+  // emitting and incident ring, as indices of the trimmed grid with Rin = 5 (well inside the disk)
+  const int ie = 5;
+  const int ii = 10;
+  REQUIRE(dat_rin->ind_rad_table[ie] == dat_isco->ind_rad_table[ie + offset]);
+
+  auto calc_spec_ring_pair = [&](returningFractions *dat, int ie_dat, int ii_dat) {
+    VecD_2D spec_pri(dat->nrad, VecD(nener_bb, 0.0));
+    for (int jj = 0; jj < nener_bb; jj++) {
+      const double emid = 0.5 * (ener_bb[jj] + ener_bb[jj + 1]);
+      spec_pri[ie_dat][jj] = emid * emid / (exp(emid / 2.0) - 1.0);  // only the emitting ring radiates
+    }
+    VecD_2D spec = get_returnrad_specs(ener, nener, dat, spec_pri, 1, &status);
+    return spec[ii_dat];
+  };
+
+  const VecD spec_isco = calc_spec_ring_pair(dat_isco, ie + offset, ii + offset);
+  const VecD spec_rin = calc_spec_ring_pair(dat_rin, ie, ii);
+  REQUIRE(status == EXIT_SUCCESS);
+
+  double sum = 0.0;
+  double max_dev = 0.0;
+  for (int jj = 0; jj < nener; jj++) {
+    sum += spec_isco[jj];
+    if (spec_isco[jj] > 0) {
+      max_dev = std::max(max_dev, fabs(spec_rin[jj] / spec_isco[jj] - 1));
+    }
+  }
+  REQUIRE(sum > 0);
+  INFO("offset of the zones: " << offset);
+  CHECK(max_dev < 1e-10);
+
+  delete_returningFractions(&dat_isco);
+  delete_returningFractions(&dat_rin);
+}

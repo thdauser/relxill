@@ -68,10 +68,9 @@ typedef struct {
   VecD rad; // grid for r_i and r_e
   int nrad;
 
-  // indicies of the radial bins that are used here from tabData, i.e., that are
-  //  now the new rlo, rhi and therefore rlo = tabData->rlo[irad] (except for Rin and Rout bin)
-  //  that means, this array has a length of nrad, and maps to the tabData
-  VecI irad;
+  // index of the table zone for each zone of the model (length nrad): the zones of the model are a subset of the
+  //  zones of tabData, with rlo[ii] = tabData->rlo[ind_rad_table[ii]]; use it for all arrays of tabData
+  VecI ind_rad_table;
 
   /*  2d array of fractions, first dimension is r_incident, second is r_emitted */
   VecD_2D tf_r; // tf_r of the table (tabulatedReturnFractions) on this grid

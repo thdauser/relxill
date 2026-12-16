@@ -106,7 +106,12 @@ void fits_rr_write_2Dspec(const char* fname, double** spec_arr, const double* en
         {
             fits_write_col(fptr, TDOUBLE, 5, firstrow + ii, firstelem, n1, dat->tf_r[ii].data(), status);
         }
-        fits_write_col(fptr, TDOUBLE, 6, firstrow, firstelem, n1, dat->tabData->f_ret, status);
+        VecD f_ret(n1);  // f_ret of the zones of the model (can be a subset of the zones of the table)
+        for (int ii = 0; ii < n1; ii++)
+        {
+            f_ret[ii] = dat->tabData->f_ret[dat->ind_rad_table[ii]];
+        }
+        fits_write_col(fptr, TDOUBLE, 6, firstrow, firstelem, n1, f_ret.data(), status);
         if (fits_write_key(fptr, TDOUBLE, "SPIN", &(dat->a), nullptr, status))
         {
         }
@@ -648,20 +653,20 @@ static void calc_rr_bbspec_gzone(double *ener,
 /**
  * @brief Compute the returning radiation blackbody spectrum for a single radial zone from the whole disk.
  *
- * spec_all_rings(E) = F_i(E) = sum_e (tf_r[i][e] spec_r(E)), with i = irad and the spectrum of one ring, spec_r, from
- * calc_rr_bbspec_gzone. The result is a spectrum in ph/s/keV/cm² (not bin-integrated).
+ * spec_all_rings(E) = F_i(E) = sum_e (tf_r[i][e] spec_r(E)), with i = i_rad_incident and the spectrum of one ring,
+ * spec_r, from calc_rr_bbspec_gzone. The result is a spectrum in ph/s/keV/cm² (not bin-integrated).
  *
  * @param[out] spec_all_rings  Output spectrum array (size nener), zeroed and filled on return.
  * @param      ener     Energy grid boundaries (size nener+1) [keV].
  * @param      nener    Number of energy bins.
- * @param      irad     Index of the receiving radial zone.
+ * @param      i_rad_incident  Index of the receiving radial zone (of the model).
  * @param      spec_pri Primary blackbody spectra per zone (ph/s/keV/cm²).
  * @param      dat      Returning fractions (tf_r, and frac_g, gmin, gmax of the table).
  */
 static void calc_rr_bbspec_ring(VecD &spec_all_rings,
                                 double* ener,
                                 int nener,
-                                int irad,
+                                int i_rad_incident,
                                 const VecD_2D &spec_pri,
                                 const returningFractions* dat)
 {
@@ -669,20 +674,26 @@ static void calc_rr_bbspec_ring(VecD &spec_all_rings,
     assert(spec_all_rings.size() == nener);
     spec_all_rings.assign(spec_all_rings.size(), 0.0);
 
-    for (int ii = 0; ii < dat->nrad; ii++)
+    // zones of the table, as the zones of the model (dat) can be a subset (Rin > ISCO or Rout < RMAX_RELRET)
+    const int ind_table_ro = dat->ind_rad_table[i_rad_incident];
+    for (int i_rad_emitted = 0; i_rad_emitted < dat->nrad; i_rad_emitted++)
     {
-        auto gfac = get_gfac_grid(dat->tabData->gmin[irad][ii], dat->tabData->gmax[irad][ii], dat->tabData->ng);
+        const int ind_table_re = dat->ind_rad_table[i_rad_emitted];
+        const double gmin = dat->tabData->gmin[ind_table_ro][ind_table_re];
+        const double gmax = dat->tabData->gmax[ind_table_ro][ind_table_re];
+        auto gfac = get_gfac_grid(gmin, gmax, dat->tabData->ng);
 
         // sum over the g bins only if they differ significantly (gmax - gmin > LIM_GFAC_RR_BBODY)
-        if (fabs(dat->tabData->gmax[irad][ii] - dat->tabData->gmin[irad][ii]) > LIM_GFAC_RR_BBODY)
+        if (fabs(gmax - gmin) > LIM_GFAC_RR_BBODY)
         {
-            calc_rr_bbspec_gzone(ener, nener, spec_r.data(), spec_pri[ii], gfac.data(), dat->tabData->ng, dat->tabData->frac_g[irad][ii]);
+            calc_rr_bbspec_gzone(ener, nener, spec_r.data(), spec_pri[i_rad_emitted], gfac.data(), dat->tabData->ng,
+                                 dat->tabData->frac_g[ind_table_ro][ind_table_re]);
         }
         else
         {
             // spec_r for a single g (\sum_k frac_g = 1): F_e(E/g) / g
-            const double gfac_zone = dat->tabData->gmin[irad][ii];
-            rebin_mean_flux_shifted(ener, nener, spec_r, spec_pri[ii], 1. / gfac_zone);
+            const double gfac_zone = gmin;
+            rebin_mean_flux_shifted(ener, nener, spec_r, spec_pri[i_rad_emitted], 1. / gfac_zone);
             for (int jj = 0; jj < nener; jj++) {
                 spec_r[jj] /= gfac_zone;
             }
@@ -690,7 +701,7 @@ static void calc_rr_bbspec_ring(VecD &spec_all_rings,
 
         // F_i(E) += tf_r[i][e] spec_r(E)
         for (int jj = 0; jj < nener; jj++) {
-            spec_all_rings[jj] += spec_r[jj] * dat->tf_r[irad][ii];
+            spec_all_rings[jj] += spec_r[jj] * dat->tf_r[i_rad_incident][i_rad_emitted];
         }
     }
     assert_double_array_isnormal(spec_all_rings.data(), nener);
