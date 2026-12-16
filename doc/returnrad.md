@@ -38,17 +38,23 @@ bins \f$\Delta r_i\f$ and \f$\Delta g^*\f$. With \f$\Delta N / N_\mathrm{tot} = 
 \f]
 and the returning flux is
 \f[
-  F_i(E) = \sum_e \mathrm{tf\_r}[i][e] \sum_k \mathrm{frac\_g}[i][e][k]\; \frac{F_e(E/g_k,\, r_e)}{g_k} \;.
+F_i (E) = \sum_e \mathrm{tf\_r}[i][e]\; \mathrm{spec\_r}[i][e](E)
+\quad\mathrm{with}\quad
+\mathrm{spec\_r}[i][e](E) = \sum_k \mathrm{frac\_g}[i][e][k]\; \frac{F_e (E/g_k,\, r_e)}{g_k} \;,
 \f]
+where spec_r, the spectrum of one emitting ring \f$r_e\f$ at \f$r_i\f$, is the sum over \f$g\f$ (the inner integral of
+D22, Eq. 2).
 
 ## Implementation
 
-- Corona (`calc_rrad_emis_corona`): for a power law, \f$F_e(E/g)/g = g^{\Gamma - 1} F_e(E)\f$, so the returning
-  emissivity is \f$\varepsilon_r(r_i) = \sum_e \mathrm{tf\_r}[i][e]\, \varepsilon(r_e) \sum_k \mathrm{frac\_g}[i][e][k]\,
-  g_k^{\Gamma - 1}\f$. Two correction factors account for the reflected instead of a power-law spectrum (D22, Sect. 3.2
-  and Appendix B).
-- Thermal disk emission (`calc_rr_bbspec_ring`): the spectrum of each zone \f$r_e\f$ is shifted by \f$g_k\f$ and
-  weighted with \f$\mathrm{frac\_g}/g_k\f$ (`calc_rr_bbspec_gzone`), then with `tf_r`.
+- Corona (`calc_rrad_emis_corona`): for a power law, \f$\mathrm{spec\_r} = F_e (E)\, \mathrm{sum\_tfg}\f$ with
+  \f$\mathrm{sum\_tfg} = \sum_k \mathrm{tf\_g}[k]\f$ and
+  \f$\mathrm{tf\_g}[k] = \mathrm{frac\_g}[i][e][k]\, g_k^{\Gamma - 1}\f$
+  (`calc_rrad_sum_tfg`), so the returning emissivity is
+  \f$\varepsilon_r (r_i) = \sum_e \mathrm{tf\_r}[i][e]\, \varepsilon (r_e)\, \mathrm{sum\_tfg}[i][e]\f$. Two correction
+  factors account for the reflected instead of a power-law spectrum (D22, Sect. 3.2 and Appendix B).
+- Thermal disk emission (`calc_rr_bbspec_ring`): spec_r is calculated by `calc_rr_bbspec_gsum` from the
+  shifted spectra \f$\mathrm{spec\_g} = F_e (E/g_k)\f$, and \f$F_i = \sum_e \mathrm{tf\_r}[i][e]\, \mathrm{spec\_r}\f$.
 
 ## Thermal disk emission (relxillBB)
 

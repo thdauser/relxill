@@ -52,7 +52,9 @@ zone. `calc_relline_profile()` splits the cells of the radial points at the zone
 each zone covers exactly its radial range \f$[r_\mathrm{lo}, r_\mathrm{hi}]\f$, as for the returning-radiation table
 (see (3)). For `boost=0`, i.e., only the direct emission, the zones are not calculated.
 
-### Diagnostic output files {#returnrad_disk_emission_files}
+\anchor returnrad_disk_emission_files
+
+### Diagnostic output files
 
 With `RELXILL_WRITE_FILES=1`, \ref relxillbb_kernel writes the spectra of the zones to
 `__relxillOutput-rrad-bbody-<name>.fits` in the working directory (columns `rlo`, `rhi`, `ener`, `spec`, one row per
