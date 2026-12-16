@@ -86,11 +86,14 @@ double corrected_gshift_fluxboost_factor(double xill_gshift_fac, double g, doubl
 
 
 /**
- * @brief calculates the emissivity of a single zone, given by \sum f_g/g * g^-gamma = \sum f_g * g^gamma-1
- *  for the given table at the indices of emission (ind_table_re) and the observer (ind_table_ro)
+ * @brief sum over g of one pair of zones (table indices ind_table_ro, ind_table_re), the inner sum of Dauser+22,
+ *   Eq. 2 (see doc/returnrad.md), for a power law: sum_tfg = sum_k tf_g[k], with
+ *   tf_g[k] = frac_g[k] g_k^(Gamma-1)
  * @details
- *   - uses the correction factor to apply the relevant gshift corrections (see Dauser+22)
- *   - is only applied if the energy shift is significantly different from
+ *   - if corrfac_gshift differs from 1, g^Gamma is replaced by the flux boost of a xillver spectrum
+ *     (corrected_gshift_fluxboost_factor; Dauser+22, Appendix B)
+ *   - the factor is only applied if g differs from 1 by more than 1e-3
+ * @see returnrad
  * @param tabData
  * @param ind_table_ro
  * @param ind_table_re
@@ -98,24 +101,26 @@ double corrected_gshift_fluxboost_factor(double xill_gshift_fac, double g, doubl
  * @param corrfac_gshift (double)
  * @return
  */
-static double calc_rrad_emis_zone(const tabulatedReturnFractions* tabData, int ind_table_ro, int ind_table_re,
-                                  double gamma, double corrfac_gshift) {
+static double calc_rrad_sum_tfg(const tabulatedReturnFractions *tabData,
+                                int ind_table_ro,
+                                int ind_table_re,
+                                double gamma, double corrfac_gshift) {
 
   const int ng = tabData->ng;
   auto g  = get_gfac_grid(tabData->gmin[ind_table_ro][ind_table_re], tabData->gmax[ind_table_ro][ind_table_re], ng);
 
-  double emis_zone = 0.0;
+  double sum_tfg = 0.0;
   for (int jj = 0; jj < ng; jj++) {
-    double emis_single_g = tabData->frac_g[ind_table_ro][ind_table_re][jj];
+    double tf_g = tabData->frac_g[ind_table_ro][ind_table_re][jj];
     if (fabs(corrfac_gshift - 1) > 1e-3) {  // only flux boost (plus correction) for a significant correction
-      emis_single_g *= corrected_gshift_fluxboost_factor(corrfac_gshift, g[jj], gamma) / g[jj];
+      tf_g *= corrected_gshift_fluxboost_factor(corrfac_gshift, g[jj], gamma) / g[jj];
     } else if (fabs(g[jj] - 1) > 1e-3) {
-      emis_single_g *= pow(g[jj], gamma - 1);
+      tf_g *= pow(g[jj], gamma - 1);
     }
-    emis_zone += emis_single_g;
+    sum_tfg += tf_g;
   }
 
-  return emis_zone;
+  return sum_tfg;
 }
 
 static void test_radial_emis_grid(const returningFractions *ret_fractions,
@@ -136,7 +141,7 @@ emisProfile* calc_rrad_emis_corona(const returningFractions *ret_fractions, rrad
   }
 
   const int nrad = ret_fractions->nrad;
-  auto emis_single_zone = new double[nrad];
+  auto emis_from_zone = new double[nrad];
 
   emisProfile* emis_return = new_emisProfile(ret_fractions->rad.data(), ret_fractions->nrad, status); // ret_fractions->rad is not owned by emisReturn
 
@@ -150,20 +155,20 @@ emisProfile* calc_rrad_emis_corona(const returningFractions *ret_fractions, rrad
       double corr_factor_gshift = (corr_factors != nullptr)
                                   ? corr_factors->corrfac_gshift[i_rad_emitted] : 1.0;
 
-      // emis_single_zone = Tf_r * emis(re) * \sum_g f_g * g^(gamma-1)
-      emis_single_zone[i_rad_emitted] =
-          calc_rrad_emis_zone(ret_fractions->tabData, ind_table_ro, ind_table_re, gamma, corr_factor_gshift)
-              * ret_fractions->tf_r[i_rad_incident][i_rad_emitted]
+      // contribution of the emitting zone e to the emissivity at i: tf_r[i][e] * emis(r_e) * sum_tfg
+      emis_from_zone[i_rad_emitted] =
+          calc_rrad_sum_tfg(ret_fractions->tabData, ind_table_ro, ind_table_re, gamma, corr_factor_gshift)
+          * ret_fractions->tf_r[i_rad_incident][i_rad_emitted]
               * emis_input->emis[i_rad_emitted];
     }
 
-    emis_return->emis[i_rad_incident] = calcSum(emis_single_zone, nrad);
-   if (corr_factors != nullptr){
+    emis_return->emis[i_rad_incident] = calcSum(emis_from_zone, nrad);
+    if (corr_factors != nullptr){
       emis_return->emis[i_rad_incident] *= corr_factors->corrfac_flux[i_rad_incident];
     }
   }
 
-  delete[] emis_single_zone;
+  delete[] emis_from_zone;
 
   return emis_return;
 }

@@ -618,45 +618,47 @@ returnSpec2D* spec_returnrad_blackbody(double* ener, int nener,
  */
 
 
+/**
+ * @brief spectrum of one emitting ring r_e at r_i, from the sum over g (inner sum of Dauser+22, Eq. 2; see
+ *   doc/returnrad.md): spec_r(E) = sum_k frac_g[k] spec_g(E) / g_k, with spec_g(E) = F_e(E/g_k)
+ */
 static void calc_rr_bbspec_gzone(double *ener,
                                  int nener,
-                                 double *spec_ret,
+                                 double *spec_r,
                                  const VecD &spec_pri,
                                  const double *gfac,
                                  int ng,
                                  const double* frac_g)
 {
     // loop over all gfac and calculate the spectrum for each
-    VecD spec_ret_g(nener, 0.0);
-    setArrayToZero(spec_ret, nener);
+    VecD spec_g(nener, 0.0);
+    setArrayToZero(spec_r, nener);
     for (int kk = 0; kk < ng; kk++)
     {
-        // we have to shift 1/gfac, as gfac=E_i/E_e and do not shift the spectrum, but shift the energy grid "backwards"
-        // N_i(E_i) = N_e(E_e) = N_e(E_i / gfac)
-        rebin_mean_flux_shifted(ener, nener, spec_ret_g, spec_pri, 1./gfac[kk]);
+        // spec_g = F_e(E/g_k): shift the energy grid by 1/g_k (g = E_i/E_e); 1/g_k = dE_e/dE_i (Dauser+22, Eq. A30)
+        rebin_mean_flux_shifted(ener, nener, spec_g, spec_pri, 1. / gfac[kk]);
         for (int jj = 0; jj < nener; jj++)
         {
-            spec_ret[jj] += spec_ret_g[jj] * frac_g[kk];
+            spec_r[jj] += spec_g[jj] * frac_g[kk] / gfac[kk];
         }
     }
 }
 
 
 /**
- * @brief Compute the returning radiation blackbody spectrum for a single radial zone.
+ * @brief Compute the returning radiation blackbody spectrum for a single radial zone from the whole disk.
  *
- * Sums contributions from all radial zones that return photons to zone `irad`,
- * applying the appropriate energy shift (g-factor) and returning fractions.
- * The result is a spectrum in ph/s/keV/cm² (not bin-integrated).
+ * spec_all_rings(E) = F_i(E) = sum_e (tf_r[i][e] spec_r(E)), with i = irad and the spectrum of one ring, spec_r, from
+ * calc_rr_bbspec_gzone. The result is a spectrum in ph/s/keV/cm² (not bin-integrated).
  *
- * @param[out] spec     Output spectrum array (size nener), zeroed and filled on return.
+ * @param[out] spec_all_rings  Output spectrum array (size nener), zeroed and filled on return.
  * @param      ener     Energy grid boundaries (size nener+1) [keV].
  * @param      nener    Number of energy bins.
  * @param      irad     Index of the receiving radial zone.
  * @param      spec_pri Primary blackbody spectra per zone (ph/s/keV/cm²).
- * @param      dat      Returning fractions data (g-factors, transfer fractions, f_ret).
+ * @param      dat      Returning fractions (tf_r, and frac_g, gmin, gmax of the table).
  */
-static void calc_rr_bbspec_ring(VecD& spec,
+static void calc_rr_bbspec_ring(VecD &spec_all_rings,
                                 double* ener,
                                 int nener,
                                 int irad,
@@ -664,33 +666,34 @@ static void calc_rr_bbspec_ring(VecD& spec,
                                 const returningFractions* dat)
 {
     VecD spec_r(nener, 0.0);
-    assert(spec.size() == nener);
-    spec.assign(spec.size(), 0.0);
+    assert(spec_all_rings.size() == nener);
+    spec_all_rings.assign(spec_all_rings.size(), 0.0);
 
     for (int ii = 0; ii < dat->nrad; ii++)
     {
         auto gfac = get_gfac_grid(dat->tabData->gmin[irad][ii], dat->tabData->gmax[irad][ii], dat->tabData->ng);
 
-        // only calculate it for a significant redshift, otherwise return BBODY without gshift
+        // sum over the g bins only if they differ significantly (gmax - gmin > LIM_GFAC_RR_BBODY)
         if (fabs(dat->tabData->gmax[irad][ii] - dat->tabData->gmin[irad][ii]) > LIM_GFAC_RR_BBODY)
         {
             calc_rr_bbspec_gzone(ener, nener, spec_r.data(), spec_pri[ii], gfac.data(), dat->tabData->ng, dat->tabData->frac_g[irad][ii]);
         }
         else
         {
-            // we have to shift 1/gfac, as gfac=E_i/E_e and do not shift the spectrum, but shift the energy grid "backwards"
-            // N_i(E_i) = N_e(E_e) = N_e(E_i / gfac)
-            rebin_mean_flux_shifted(ener, nener, spec_r, spec_pri[ii], 1./dat->tabData->gmin[irad][ii]);
+            // spec_r for a single g (\sum_k frac_g = 1): F_e(E/g) / g
+            const double gfac_zone = dat->tabData->gmin[irad][ii];
+            rebin_mean_flux_shifted(ener, nener, spec_r, spec_pri[ii], 1. / gfac_zone);
+            for (int jj = 0; jj < nener; jj++) {
+                spec_r[jj] /= gfac_zone;
+            }
         }
 
-        // apply the transfer function and add it to the zone output spectrum; tf_r[irad][ii] already contains the
-        // returning fraction f_ret[ii] (tf_r = frac_e * f_ret * A_e/A_i in the table), as in calc_rrad_emis_corona
-        for (int jj = 0; jj < nener; jj++)
-        {
-            spec[jj] += spec_r[jj] * dat->tf_r[irad][ii];
+        // F_i(E) += tf_r[i][e] spec_r(E)
+        for (int jj = 0; jj < nener; jj++) {
+            spec_all_rings[jj] += spec_r[jj] * dat->tf_r[irad][ii];
         }
     }
-    assert_double_array_isnormal(spec.data(), nener);
+    assert_double_array_isnormal(spec_all_rings.data(), nener);
 }
 
 

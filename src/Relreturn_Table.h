@@ -31,9 +31,10 @@ typedef struct {
   double *rhi;
   int nrad;
 
-  /*  2d array of fractions, first dimension is r_i, second is r_e */
+  /*  2d array of fractions, first dimension is r_i, second is r_e; definitions: doc/returnrad_table.md */
   double **frac_e;  // not necessary, only use for debugging
-  double **tf_r;  //
+  // tf_r = f_ret(r_e) frac_e r_e dr_e / (r_i dr_i); T_f of Dauser+22 (Eq. 7) = tf_r frac_g / (g dg*) r_e / dr_e
+  double **tf_r;
 
   /* extending to the 3rd dimension to g */
   double ***frac_g;
@@ -73,9 +74,9 @@ typedef struct {
   VecI irad;
 
   /*  2d array of fractions, first dimension is r_incident, second is r_emitted */
-  VecD_2D tf_r;  //
+  VecD_2D tf_r; // tf_r of the table (tabulatedReturnFractions) on this grid
 
- VecD f_ret; // fraction of returning photons [dimension r_incident]
+  VecD f_ret; // fraction of returning photons [dimension r_incident]
   VecD f_inf; // fraction of photons reaching the observed [dimension r_incident]
 
   /* everything we do not interpolate we directly take from the table */
