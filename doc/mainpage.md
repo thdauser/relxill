@@ -23,6 +23,8 @@ top-level `README.md` and `NAME_AND_CITATION_POLICY.md` in the repository.
   in `relxillBB`: temperature profiles, their definition, how the direct and
   the reflected radiation are calculated from the same emitted primary, and
   their precision.
+- @subpage tables — the tables used by relxill: what they contain, where they come from, and since which
+  version they are used.
 
 ## API Reference
 
