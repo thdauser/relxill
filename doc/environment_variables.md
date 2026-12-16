@@ -1,4 +1,4 @@
-# RELXILL Environment Variables
+# RELXILL Environment Variables {#environment_variables}
 
 Environment variables that control runtime behavior of the RELXILL model.
 All variables are optional and fall back to their default values if unset.
