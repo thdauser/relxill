@@ -106,12 +106,7 @@ void fits_rr_write_2Dspec(const char* fname, double** spec_arr, const double* en
         {
             fits_write_col(fptr, TDOUBLE, 5, firstrow + ii, firstelem, n1, dat->tf_r[ii].data(), status);
         }
-        VecD f_ret(n1);  // f_ret of the zones of the model (can be a subset of the zones of the table)
-        for (int ii = 0; ii < n1; ii++)
-        {
-            f_ret[ii] = dat->tabData->f_ret[dat->ind_rad_table[ii]];
-        }
-        fits_write_col(fptr, TDOUBLE, 6, firstrow, firstelem, n1, f_ret.data(), status);
+        fits_write_col(fptr, TDOUBLE, 6, firstrow, firstelem, n1, dat->tabData->f_ret, status);
         if (fits_write_key(fptr, TDOUBLE, "SPIN", &(dat->a), nullptr, status))
         {
         }
@@ -556,12 +551,6 @@ returnSpec2D* spec_returnrad_blackbody(double* ener, int nener,
 
     // 4 - returning radiation of exactly this primary, and both on the output grid (bin integrated spectra)
     int num_rrad_order = get_from_env_rrad_bbody_order();
-    if (get_from_env_rrad_bbody_switch_order2_incident() != RRAD_ORDER2_INCIDENT_OFF && num_rrad_order != 1) {
-        // the 2nd order is added by calc_returned_order1_emission() in relxillbb_kernel, so only the 1st order here
-        relxill_warning("RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT adds the 2nd order on top of order 1: "
-                        "using RELXILL_RRAD_BBODY_ORDER=1");
-        num_rrad_order = 1;
-    }
     VecD_2D spec_rr_zones = get_returnrad_specs(ener, nener, dat, spec_prim_zones_bbody, num_rrad_order, status);
     if (*status != EXIT_SUCCESS) {
         delete_returningFractions(&dat);
@@ -623,88 +612,78 @@ returnSpec2D* spec_returnrad_blackbody(double* ener, int nener,
  */
 
 
-/**
- * @brief spectrum of one emitting ring r_e at r_i, from the sum over g (inner sum of Dauser+22, Eq. 2; see
- *   doc/returnrad.md): spec_r(E) = sum_k frac_g[k] spec_g(E) / g_k, with spec_g(E) = F_e(E/g_k)
- */
 static void calc_rr_bbspec_gzone(double *ener,
                                  int nener,
-                                 double *spec_r,
+                                 double *spec_ret,
                                  const VecD &spec_pri,
                                  const double *gfac,
                                  int ng,
                                  const double* frac_g)
 {
     // loop over all gfac and calculate the spectrum for each
-    VecD spec_g(nener, 0.0);
-    setArrayToZero(spec_r, nener);
+    VecD spec_ret_g(nener, 0.0);
+    setArrayToZero(spec_ret, nener);
     for (int kk = 0; kk < ng; kk++)
     {
-        // spec_g = F_e(E/g_k): shift the energy grid by 1/g_k (g = E_i/E_e); 1/g_k = dE_e/dE_i (Dauser+22, Eq. A30)
-        rebin_mean_flux_shifted(ener, nener, spec_g, spec_pri, 1. / gfac[kk]);
+        // we have to shift 1/gfac, as gfac=E_i/E_e and do not shift the spectrum, but shift the energy grid "backwards"
+        // N_i(E_i) = N_e(E_e) = N_e(E_i / gfac)
+        rebin_mean_flux_shifted(ener, nener, spec_ret_g, spec_pri, 1./gfac[kk]);
         for (int jj = 0; jj < nener; jj++)
         {
-            spec_r[jj] += spec_g[jj] * frac_g[kk] / gfac[kk];
+            spec_ret[jj] += spec_ret_g[jj] * frac_g[kk];
         }
     }
 }
 
 
 /**
- * @brief Compute the returning radiation blackbody spectrum for a single radial zone from the whole disk.
+ * @brief Compute the returning radiation blackbody spectrum for a single radial zone.
  *
- * spec_all_rings(E) = F_i(E) = sum_e (tf_r[i][e] spec_r(E)), with i = i_rad_incident and the spectrum of one ring,
- * spec_r, from calc_rr_bbspec_gzone. The result is a spectrum in ph/s/keV/cm² (not bin-integrated).
+ * Sums contributions from all radial zones that return photons to zone `irad`,
+ * applying the appropriate energy shift (g-factor) and returning fractions.
+ * The result is a spectrum in ph/s/keV/cm² (not bin-integrated).
  *
- * @param[out] spec_all_rings  Output spectrum array (size nener), zeroed and filled on return.
+ * @param[out] spec     Output spectrum array (size nener), zeroed and filled on return.
  * @param      ener     Energy grid boundaries (size nener+1) [keV].
  * @param      nener    Number of energy bins.
- * @param      i_rad_incident  Index of the receiving radial zone (of the model).
+ * @param      irad     Index of the receiving radial zone.
  * @param      spec_pri Primary blackbody spectra per zone (ph/s/keV/cm²).
- * @param      dat      Returning fractions (tf_r, and frac_g, gmin, gmax of the table).
+ * @param      dat      Returning fractions data (g-factors, transfer fractions, f_ret).
  */
-static void calc_rr_bbspec_ring(VecD &spec_all_rings,
+static void calc_rr_bbspec_ring(VecD& spec,
                                 double* ener,
                                 int nener,
-                                int i_rad_incident,
+                                int irad,
                                 const VecD_2D &spec_pri,
                                 const returningFractions* dat)
 {
     VecD spec_r(nener, 0.0);
-    assert(spec_all_rings.size() == nener);
-    spec_all_rings.assign(spec_all_rings.size(), 0.0);
+    assert(spec.size() == nener);
+    spec.assign(spec.size(), 0.0);
 
-    // zones of the table, as the zones of the model (dat) can be a subset (Rin > ISCO or Rout < RMAX_RELRET)
-    const int ind_table_ro = dat->ind_rad_table[i_rad_incident];
-    for (int i_rad_emitted = 0; i_rad_emitted < dat->nrad; i_rad_emitted++)
+    for (int ii = 0; ii < dat->nrad; ii++)
     {
-        const int ind_table_re = dat->ind_rad_table[i_rad_emitted];
-        const double gmin = dat->tabData->gmin[ind_table_ro][ind_table_re];
-        const double gmax = dat->tabData->gmax[ind_table_ro][ind_table_re];
-        auto gfac = get_gfac_grid(gmin, gmax, dat->tabData->ng);
+        auto gfac = get_gfac_grid(dat->tabData->gmin[irad][ii], dat->tabData->gmax[irad][ii], dat->tabData->ng);
 
-        // sum over the g bins only if they differ significantly (gmax - gmin > LIM_GFAC_RR_BBODY)
-        if (fabs(gmax - gmin) > LIM_GFAC_RR_BBODY)
+        // only calculate it for a significant redshift, otherwise return BBODY without gshift
+        if (fabs(dat->tabData->gmax[irad][ii] - dat->tabData->gmin[irad][ii]) > LIM_GFAC_RR_BBODY)
         {
-            calc_rr_bbspec_gzone(ener, nener, spec_r.data(), spec_pri[i_rad_emitted], gfac.data(), dat->tabData->ng,
-                                 dat->tabData->frac_g[ind_table_ro][ind_table_re]);
+            calc_rr_bbspec_gzone(ener, nener, spec_r.data(), spec_pri[ii], gfac.data(), dat->tabData->ng, dat->tabData->frac_g[irad][ii]);
         }
         else
         {
-            // spec_r for a single g (\sum_k frac_g = 1): F_e(E/g) / g
-            const double gfac_zone = gmin;
-            rebin_mean_flux_shifted(ener, nener, spec_r, spec_pri[i_rad_emitted], 1. / gfac_zone);
-            for (int jj = 0; jj < nener; jj++) {
-                spec_r[jj] /= gfac_zone;
-            }
+            // we have to shift 1/gfac, as gfac=E_i/E_e and do not shift the spectrum, but shift the energy grid "backwards"
+            // N_i(E_i) = N_e(E_e) = N_e(E_i / gfac)
+            rebin_mean_flux_shifted(ener, nener, spec_r, spec_pri[ii], 1./dat->tabData->gmin[irad][ii]);
         }
 
-        // F_i(E) += tf_r[i][e] spec_r(E)
-        for (int jj = 0; jj < nener; jj++) {
-            spec_all_rings[jj] += spec_r[jj] * dat->tf_r[i_rad_incident][i_rad_emitted];
+        // apply the correct fractions and add it to the zone output spectrum
+        for (int jj = 0; jj < nener; jj++)
+        {
+            spec[jj] += spec_r[jj] * dat->tabData->f_ret[ii] * dat->tf_r[irad][ii];
         }
     }
-    assert_double_array_isnormal(spec_all_rings.data(), nener);
+    assert_double_array_isnormal(spec.data(), nener);
 }
 
 
@@ -1059,23 +1038,17 @@ void check_and_reset_value(double* ptr_val, double val_ref, const char* param_na
     }
 }
 
-// The incident spectra of the xillverRTR table are calculated for a disk from the ISCO to RMAX_RELRET, so for relxillBB
-// Rin = ISCO (following the spin) and Rout = RMAX_RELRET are always enforced.
 // The current xillverRTR table (v0.3) is a mock version, calculated for a single parameter set. Until the final table
-// (with kTbb, logxi, logN, the spin, and later A_Fe as parameters) is available, also these values are enforced (kTbb is
+// (with kTbb, logxi, logN, the spin, and later A_Fe as parameters) is available, these values are enforced for relxillBB (kTbb is
 // fixed by the parameter limits in lmodel_relxill_devel.dat).
 void check_parameter_bounds_relxillbb(xillParam* xill_param,relParam* rel_param)
 {
     if (rel_param->model_type == MOD_TYPE_RELXILLBB) {
-        // mock table v0.3
         check_and_reset_value(&rel_param->a, 0.998, "a");
+        check_and_reset_value(&rel_param->rin, kerr_rms(0.998), "Rin");
+        check_and_reset_value(&rel_param->rout, 1000, "Rout");
         check_and_reset_value(&xill_param->lxi, 2, "logxi");
         check_and_reset_value(&xill_param->dens, 18, "logN");
-
-        // as the xillver-reflection spectrum depends on the assumptions on the primary spectrum, we currently
-        // assume that alwaysw Rin=RISCO. This is enforced by the model itself, but add an additional check here
-        check_and_reset_value(&rel_param->rin, kerr_rms(rel_param->a), "Rin");
-        check_and_reset_value(&rel_param->rout, RMAX_RELRET, "Rout");
     }
 }
 
@@ -1118,8 +1091,7 @@ static bool is_boost_primary_only(double boost) {
  *
  * All files are fluxes: in the rest frame the flux emitted by the zone (angle-averaged, independent of the observer),
  * observed the flux seen by the observer. The rest-frame spectra are therefore not the intensities that are convolved
- * (see @ref xillver_angular_dependence). With RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT, the spectra of the zones
- * include the re-emitted (unchanged) 2nd order (rframe-bbodyRet-order2, see calc_returned_order1_emission).
+ * (see @ref xillver_angular_dependence).
  */
 static void write_bbret_diagnose_outfiles(const VecD_2D &specZonesConvOutput,
                                           const VecD_2D &specZonesReflectedFlux,
@@ -1210,88 +1182,6 @@ static void set_xill_param_from_iongrad(xillParam &xill_param_zone, const IonGra
 }
 
 /**
- * @brief Test mode for the 2nd order of the returning radiation (RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT): the
- * returning flux of the order-1 emission of each zone, i.e., the 2nd-order flux incident on the zone, F_2 = R[E(F_1)],
- * with F_1 = specRet (order 1).
- *
- * The emission E of a zone is the angle-averaged xillver reflection of F_1 ("reflected-order1",
- * calc_zone_xillver_angle_averaged_reflected_flux, as rframe-reflect), or F_1 itself if emit_mirror is true
- * ("mirrored-order1", or RELXILL_RRAD_BBODY_MIRRORED=1; then F_2 is the 2nd order of RELXILL_RRAD_BBODY_ORDER=2).
- * It is converted to ph/s/keV/cm² on the bbody energy grid and returned with the same transfer as the primary
- * (get_returnrad_specs). The reflection of F_2 is not tabulated: the model re-emits F_2 as a mirror (see
- * relxillbb_kernel), and N_xill of the order-1 reflection stays the one of F_1.
- *
- * Approximation: the returning fractions assume an isotropic emitter (exact for the blackbody and the mirror); the
- * angle-averaged reflected flux is returned with them, although its intensity depends on the emission angle.
- *
- * All of the emitted flux returns, independent of the boost parameter (which only scales the observed reflection):
- * the emission is calculated for |boost| = 1.
- *
- * @param returnSpec        returning spectra of the zones (order 1)
- * @param xill_param        xillver parameters of the model (boost is ignored)
- * @param ion_gradient      ionization gradient of the order-1 returning radiation (nullptr: no ionization gradient)
- * @param emit_mirror       the emission of the zones is F_1 itself instead of its xillver reflection
- * @param spin, rin, rout   parameters of the returning-radiation zones, as in spec_returnrad_blackbody()
- *
- * @return F_2 [cts/bin on returnSpec->ener] of each zone
- */
-VecD_2D calc_returned_order1_emission(const returnSpec2D *returnSpec,
-                                      const xillParam &xill_param,
-                                      const IonGradient *ion_gradient,
-                                      bool emit_mirror,
-                                      double spin,
-                                      double rin,
-                                      double rout,
-                                      int *status) {
-    CHECK_STATUS_RET(*status, VecD_2D());
-    const int nrad = returnSpec->nrad;
-    const int n_ener = returnSpec->n_ener;
-    auto ener = const_cast<double *>(returnSpec->ener);
-
-    int nener_bbody;
-    double *ener_bbody;
-    get_std_bbody_energy_grid(&nener_bbody, &ener_bbody, status);
-    CHECK_STATUS_RET(*status, VecD_2D());
-
-    // emitted flux of each zone [cts/bin on ener], as ph/s/keV/cm² on the bbody energy grid
-    VecD spec_emit(n_ener, 0.0);
-    VecD spec_emit_per_kev(n_ener, 0.0);
-    VecD_2D spec_emit_bbody(nrad, VecD(nener_bbody, 0.0));
-    for (int izone = 0; izone < nrad; izone++) {
-        if (emit_mirror) {
-            for (int jj = 0; jj < n_ener; jj++) {
-                spec_emit[jj] = returnSpec->specRet[izone][jj];
-            }
-        } else {
-            xillParam xill_param_zone = xill_param;
-            xill_param_zone.boost = 1.0;
-            xill_param_zone.radzone = static_cast<double>(izone);
-            if (ion_gradient != nullptr) {
-                set_xill_param_from_iongrad(xill_param_zone, *ion_gradient, izone);
-            }
-            calc_zone_xillver_angle_averaged_reflected_flux(xill_param_zone, returnSpec, spec_emit, izone, status);
-            CHECK_STATUS_RET(*status, VecD_2D());
-        }
-
-        for (int jj = 0; jj < n_ener; jj++) {
-            spec_emit_per_kev[jj] = spec_emit[jj] / (ener[jj + 1] - ener[jj]);
-        }
-        rebin_mean_flux(ener_bbody, spec_emit_bbody[izone].data(), nener_bbody,
-                        ener, spec_emit_per_kev.data(), n_ener, status);
-    }
-    CHECK_STATUS_RET(*status, VecD_2D());
-
-    // returning radiation of the emission [cts/bin on ener], with the same transfer as the primary
-    returningFractions *dat = get_rrad_fractions(spin, rin, rout, status);
-    CHECK_STATUS_RET(*status, VecD_2D());
-    assert(dat->nrad == nrad);
-    VecD_2D spec_returned = get_returnrad_specs(ener, n_ener, dat, spec_emit_bbody, 1, status);
-    delete_returningFractions(&dat);
-
-    return spec_returned;
-}
-
-/**
  * @brief Computes the relativistic reflection spectrum using a blackbody as the primary radiation source.
  *
  * This function generates the relativistic convolution of the incident spectrum using the parameters of the
@@ -1351,26 +1241,7 @@ void relxillbb_kernel(const XspecSpectrum &spectrum,
                                                         rel_param->rin, rel_param->rout, rel_param->a,
                                                         status);
     CHECK_RELXILL_ERROR("calculating return rad spec, failed", status);
-
     auto ion_gradient = calc_ion_gradient_from_returnrad(returnSpec, params, status);
-
-    // test mode: 2nd-order flux incident on the zones, the returned order-1 emission (re-emitted as a mirror below)
-    VecD_2D specRetOrder2;
-    const int order2_mode = get_from_env_rrad_bbody_switch_order2_incident();
-    if (order2_mode != RRAD_ORDER2_INCIDENT_OFF && !is_boost_primary_only(xill_param->boost)) {
-        const bool emit_mirror =
-            mirrored_reflection_instead_of_xillver() || order2_mode == RRAD_ORDER2_INCIDENT_MIRRORED_ORDER1;
-        specRetOrder2 = calc_returned_order1_emission(returnSpec, *xill_param,
-                                                      use_iongrad_relxillbb() ? &ion_gradient : nullptr,
-                                                      emit_mirror, rel_param->a, rel_param->rin, rel_param->rout,
-                                                      status);
-        CHECK_RELXILL_ERROR("calculating the returned order-1 emission failed", status);
-        if (shouldOutfilesBeWritten()) {
-            const std::string fname = fbase_rrad_bbody + "rframe-bbodyRet-order2.fits";
-            fits_rr_write_2Dspec(fname.c_str(), specRetOrder2, ener, n_ener, returnSpec->rlo, returnSpec->rhi,
-                                 returnSpec->nrad, nullptr, status);
-        }
-    }
 
 
     auto radialGrid = get_radial_grid_from_returntab(returnSpec);
@@ -1456,19 +1327,6 @@ void relxillbb_kernel(const XspecSpectrum &spectrum,
             }
         }
 
-
-        // test mode: the 2nd-order incident flux is re-emitted as a mirror (its reflection is not tabulated)
-        if (!specRetOrder2.empty()) {
-            for (int jj = 0; jj < n_ener; jj++) {
-                specZonesReflected[izone][jj] +=
-                        isotropic_intensity_from_flux(specRetOrder2[izone][jj]) * fabs(xill_param_zone.boost);
-            }
-            if (shouldOutfilesBeWritten()) {
-                for (int jj = 0; jj < n_ener; jj++) {
-                    specZonesReflectedFlux[izone][jj] += specRetOrder2[izone][jj] * fabs(xill_param_zone.boost);
-                }
-            }
-        }
 
         convolveSpectrumFFTNormalized(ener,
                                       specZonesReflected[izone].data(),

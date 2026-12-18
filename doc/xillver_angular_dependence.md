@@ -98,8 +98,7 @@ The mirror is defined by three steps, of which only the last one concerns the an
 ## Diagnostic output: all spectra are fluxes
 
 The diagnostic files (`RELXILL_WRITE_FILES=1`) contain only fluxes; the files, their content, and the conversion of
-each are listed in \ref returnrad_disk_emission_files "Diagnostic output files". In the rest frame, the fluxes are
-**angle-averaged** over the
+each are listed in \ref returnrad_disk_emission_files. In the rest frame, the fluxes are **angle-averaged** over the
 emission angles. This only matters for the xillver reflection: the primary and the mirror emit isotropically (flux =
 0.25 \f$\times\f$ intensity under every emission angle), whereas `rframe-reflect` is the average of the
 angle-dependent xillver intensities with the slab flux weights (\f$B_\mathrm{slab}\f$), not the angle-mixed intensity

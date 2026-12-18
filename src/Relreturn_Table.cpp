@@ -472,11 +472,11 @@ static void allocate_radial_grid(returningFractions* ipol, double Rin, double Ro
     assert(nrad_trim <= ipol->tabData->nrad);
 
     ipol->nrad = nrad_trim;
-    ipol->ind_rad_table = VecI(nrad_trim);
+    ipol->irad = VecI(nrad_trim);
 
     for (int ii = 0; ii < nrad_trim; ii++)
     {
-        ipol->ind_rad_table[ii] = klo_Rlo + ii;
+        ipol->irad[ii] = klo_Rlo + ii;
     }
 
     ipol->rlo = VecD(nrad_trim);
@@ -485,8 +485,8 @@ static void allocate_radial_grid(returningFractions* ipol, double Rin, double Ro
 
     for (int ii = 0; ii < nrad_trim; ii++)
     {
-        ipol->rlo[ii] = ipol->tabData->rlo[ipol->ind_rad_table[ii]];
-        ipol->rhi[ii] = ipol->tabData->rhi[ipol->ind_rad_table[ii]];
+        ipol->rlo[ii] = ipol->tabData->rlo[ipol->irad[ii]];
+        ipol->rhi[ii] = ipol->tabData->rhi[ipol->irad[ii]];
     }
 
 
@@ -513,7 +513,7 @@ static returningFractions* new_returningFractions(tabulatedReturnFractions* tab,
     dat->tabData = tab;
     dat->a = spin;
     dat->nrad = 0;
-    dat->ind_rad_table = VecI();
+    dat->irad = VecI();
     dat->rlo = VecD();
     dat->rhi = VecD();
     dat->rad = VecD();
@@ -546,11 +546,11 @@ static VecD_2D trim_transfun_to_radial_grid(double** tab_tfr, const VecI& ind_ar
 
 static double get_ring_area_correction_factor(int index_radius, returningFractions* ret_fractions)
 {
-    assert(!ret_fractions->ind_rad_table.empty());
-    double rlo_table = ret_fractions->tabData->rlo[ret_fractions->ind_rad_table[index_radius]];
+    assert(!ret_fractions->irad.empty());
+    double rlo_table = ret_fractions->tabData->rlo[ret_fractions->irad[index_radius]];
 
     // make sure the lowest radial value of the table is at the ISCO
-    if (ret_fractions->ind_rad_table[index_radius] == 0 && rlo_table > kerr_rms(ret_fractions->a))
+    if (ret_fractions->irad[index_radius] == 0 && rlo_table > kerr_rms(ret_fractions->a))
     {
         // only print a warning for significant deviations
         if (fabs(rlo_table - kerr_rms(ret_fractions->a)) > 1e-4)
@@ -561,7 +561,7 @@ static double get_ring_area_correction_factor(int index_radius, returningFractio
         rlo_table = kerr_rms(ret_fractions->a);
     }
 
-    double rhi_table = ret_fractions->tabData->rhi[ret_fractions->ind_rad_table[index_radius]];
+    double rhi_table = ret_fractions->tabData->rhi[ret_fractions->irad[index_radius]];
     double area_table = 0.5 * (rlo_table + rhi_table) * (rhi_table - rlo_table);
     double area_model = 0.5 * (ret_fractions->rlo[index_radius] + ret_fractions->rhi[index_radius]) *
         (ret_fractions->rhi[index_radius] - ret_fractions->rlo[index_radius]);
@@ -571,11 +571,11 @@ static double get_ring_area_correction_factor(int index_radius, returningFractio
 
 void calculate_interpolated_tfr(returningFractions* ret_fractions)
 {
-    assert(!ret_fractions->ind_rad_table.empty());
+    assert(!ret_fractions->irad.empty());
     assert(ret_fractions->tf_r.empty());
 
     ret_fractions->tf_r = trim_transfun_to_radial_grid(ret_fractions->tabData->tf_r,
-                                            ret_fractions->ind_rad_table,
+                                            ret_fractions->irad,
                                             ret_fractions->nrad);
 
     int i_rad_rin = 0;

@@ -1,4 +1,4 @@
-# RELXILL Environment Variables {#environment_variables}
+# RELXILL Environment Variables
 
 Environment variables that control runtime behavior of the RELXILL model.
 All variables are optional and fall back to their default values if unset.
@@ -25,28 +25,10 @@ All variables are optional and fall back to their default values if unset.
 | `RELXILL_CONSTANT_DENSITY` | 0 | 0, 1 | Use constant disk density |
 | `RELLINE_PHYSICAL_NORM` | 0 | 0, 1 | Return the physical normalization for relline/relconv |
 
-## Blackbody Return Radiation (relxillBB)
+## Blackbody Return Radiation
 
-| Variable                                    | Default | Values                                  | Description                                                                                       |
-|---------------------------------------------|---------|-----------------------------------------|---------------------------------------------------------------------------------------------------|
-| `RELXILL_RRAD_BBODY_TPROFILE`               | 1       | 1, 2, 3                                 | Temperature profile of the disk: 1 = alpha disk (zero torque), 2 = diskbb, 3 = Novikov-Thorne (see \ref returnrad_disk_emission) |
-| `RELXILL_RRAD_BBODY_IONGRAD`                | 0       | 0, 1                                    | Use the ionization gradient calculated from the returning radiation of the zones                  |
-| `RELXILL_RRAD_BBODY_ORDER`                  | 1       | 0–3                                     | Number of orders of the returning radiation (0 = none). Only 1 is fully implemented, see below    |
-| `RELXILL_RRAD_BBODY_MIRRORED`               | 0       | 0, 1                                    | Testing: the zones re-emit their incident spectrum unchanged (mirror) instead of its xillver reflection |
-| `RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT` | off     | off, reflected-order1, mirrored-order1  | Testing: adds a 2nd order on top of order 1, with the selected incident spectrum, see below       |
-
-**Orders.** Only `ORDER=1` is fully implemented: the returning radiation of the disk emission is reflected with
-xillver. Higher orders need a xillver table for their incident spectra, which does not exist yet. With `ORDER>1` they
-are added to the order-1 incident spectrum, which only increases its normalization (N_xill); their spectral shape is
-lost. With `MIRRORED=1` no xillver table is needed, so any number of orders is consistent; this is used to calculate
-the incident spectra for the xillver table.
-
-**`SWITCH_ORDER2_INCIDENT`** (with `ORDER=1`, for the mock table `xillverRTR_v0.3.fits`). Order 1 is unchanged. In
-addition, the zones receive a 2nd-order incident spectrum, the returning radiation of
-
-- `reflected-order1`: the xillver reflection of order 1 (the physical case),
-- `mirrored-order1`: order 1 re-emitted unchanged (the 2nd order of `ORDER=2`).
-
-There is no xillver table for this 2nd-order incident spectrum, so the zones re-emit it unchanged, with its spectral
-shape. Implementation: `calc_returned_order1_emission()` in `src/Relreturn_BlackBody.cpp`; results:
-`test/manual/returnrad/order2_incident.md`.
+| Variable                      | Default | Values | Description                                                                                                                                                     |
+|-------------------------------|---------|--------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `RELXILL_RRAD_BBODY_ORDER`    | 1       | 0–3    | Order of the blackbody return radiation calculation                                                                                                             |
+| `RELXILL_RRAD_BBODY_TPROFILE` | 1       | 1–3    | Temperature profile of the disk for blackbody return radiation: 1 = alpha disk (zero torque), 2 = diskbb, 3 = Novikov-Thorne (see \ref returnrad_disk_emission) |
+| `RELXILL_BBRET_NOREFL`        | 0       | 0, 1   | Skip xillver reflection calculation for blackbody return radiation                                                                                              |

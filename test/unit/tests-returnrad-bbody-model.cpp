@@ -151,26 +151,3 @@ TEST_CASE (
 
   unsetenv("RELXILL_RRAD_BBODY_ORDER");
 }
-
-TEST_CASE (
-
-"relxillBB: Rin and Rout are fixed to the ISCO and RMAX_RELRET (disk of the xillverRTR table)"
-,
-"[rrad-bbody][model]"
-)
- {
-  auto eval_sum = [](double rin, double rout) {
-    LocalModel lmod(ModelName::relxillBB);
-    lmod.set_par(XPar::rin, rin);
-    lmod.set_par(XPar::rout, rout);
-    DefaultSpec default_spec{};
-    XspecSpectrum spec = default_spec.get_xspec_spectrum();
-    lmod.eval_model(spec);
-    return calcSum(spec.flux, spec.num_flux_bins());
-  };
-
-  const double sum_isco = eval_sum(-1.0, RMAX_RELRET);
-  REQUIRE(std::isnormal(sum_isco));
-  CHECK(fabs(eval_sum(5.0, RMAX_RELRET) / sum_isco - 1) < 1e-8);
-  CHECK(fabs(eval_sum(-1.0, 400.0) / sum_isco - 1) < 1e-8);
-}

@@ -132,25 +132,6 @@ int mirrored_reflection_instead_of_xillver(void) {
   return (int) get_env_otherwise_default("RELXILL_RRAD_BBODY_MIRRORED", 0);
 }
 
-static const char *ORDER2_INCIDENT_NAMES[] = {"off", "reflected-order1", "mirrored-order1"};
-
-int get_from_env_rrad_bbody_switch_order2_incident(void) {
-  const char *env = "RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT";
-  char *val = getenv(env);
-  if (val == NULL || val[0] == '\0' || strcmp(val, ORDER2_INCIDENT_NAMES[RRAD_ORDER2_INCIDENT_OFF]) == 0) {
-    return RRAD_ORDER2_INCIDENT_OFF;
-  }
-  for (int mode = RRAD_ORDER2_INCIDENT_REFLECTED_ORDER1; mode <= RRAD_ORDER2_INCIDENT_MIRRORED_ORDER1; mode++) {
-    if (strcmp(val, ORDER2_INCIDENT_NAMES[mode]) == 0) {
-      report_env_if_changed(env, val, "= %s (default off)", val);
-      return mode;
-    }
-  }
-  relxill_warning("RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT must be \"off\", \"reflected-order1\" or "
-                  "\"mirrored-order1\": using \"off\"");
-  return RRAD_ORDER2_INCIDENT_OFF;
-}
-
 
 void print_env_options(void) {
   suppress_env_reporting = 1;
@@ -165,8 +146,6 @@ void print_env_options(void) {
   printf("  RELXILL_RRAD_BBODY_TPROFILE = %d\n", get_from_env_rrad_bbody_tprofile());
   printf("  RELXILL_RRAD_BBODY_IONGRAD  = %d\n", use_iongrad_relxillbb());
   printf("  RELXILL_RRAD_BBODY_MIRRORED = %d\n", mirrored_reflection_instead_of_xillver());
-  printf("  RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT = %s\n",
-         ORDER2_INCIDENT_NAMES[get_from_env_rrad_bbody_switch_order2_incident()]);
   printf("  RELXILL_CONSTANT_DENSITY    = %d\n", constantDiskDensity());
   printf("  RELLINE_PHYSICAL_NORM       = %d\n", do_not_normalize_relline());
   printf("  RELXILL_NUM_RZONES          = %d\n", get_from_env_relline_num_zones());

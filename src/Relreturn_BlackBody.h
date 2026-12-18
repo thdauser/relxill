@@ -130,18 +130,6 @@ void calc_zone_mirrored_intensity(const xillParam &xill_param,
                                   VecD &mirrored_intensity,
                                   int ii);
 
-/**  test mode RELXILL_RRAD_BBODY_SWITCH_ORDER2_INCIDENT: the 2nd-order flux incident on the zones, i.e., the
-     returning flux of the order-1 emission (xillver reflection or order 1 itself) of each zone, see the documentation
-     in Relreturn_BlackBody.cpp **/
-VecD_2D calc_returned_order1_emission(const returnSpec2D *returnSpec,
-                                      const xillParam &xill_param,
-                                      const IonGradient *ion_gradient,
-                                      bool emit_mirror,
-                                      double spin,
-                                      double rin,
-                                      double rout,
-                                      int *status);
-
 VecD get_temperature_profile_disk_zones(const returningFractions *dat, double Rin, double Tin, int *status);
 
 IonGradient calc_ion_gradient_from_returnrad(const returnSpec2D *returnSpec,

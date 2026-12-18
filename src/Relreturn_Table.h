@@ -31,10 +31,9 @@ typedef struct {
   double *rhi;
   int nrad;
 
-  /*  2d array of fractions, first dimension is r_i, second is r_e; definitions: doc/returnrad_table.md */
+  /*  2d array of fractions, first dimension is r_i, second is r_e */
   double **frac_e;  // not necessary, only use for debugging
-  // tf_r = f_ret(r_e) frac_e r_e dr_e / (r_i dr_i); T_f of Dauser+22 (Eq. 7) = tf_r frac_g / (g dg*) r_e / dr_e
-  double **tf_r;
+  double **tf_r;  //
 
   /* extending to the 3rd dimension to g */
   double ***frac_g;
@@ -68,14 +67,15 @@ typedef struct {
   VecD rad; // grid for r_i and r_e
   int nrad;
 
-  // index of the table zone for each zone of the model (length nrad): the zones of the model are a subset of the
-  //  zones of tabData, with rlo[ii] = tabData->rlo[ind_rad_table[ii]]; use it for all arrays of tabData
-  VecI ind_rad_table;
+  // indicies of the radial bins that are used here from tabData, i.e., that are
+  //  now the new rlo, rhi and therefore rlo = tabData->rlo[irad] (except for Rin and Rout bin)
+  //  that means, this array has a length of nrad, and maps to the tabData
+  VecI irad;
 
   /*  2d array of fractions, first dimension is r_incident, second is r_emitted */
-  VecD_2D tf_r; // tf_r of the table (tabulatedReturnFractions) on this grid
+  VecD_2D tf_r;  //
 
-  VecD f_ret; // fraction of returning photons [dimension r_incident]
+ VecD f_ret; // fraction of returning photons [dimension r_incident]
   VecD f_inf; // fraction of photons reaching the observed [dimension r_incident]
 
   /* everything we do not interpolate we directly take from the table */

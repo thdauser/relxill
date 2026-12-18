@@ -10,25 +10,19 @@ top-level `README.md` and `NAME_AND_CITATION_POLICY.md` in the repository.
 
 ## Topic Pages
 
-### Xillver reflection
-
-- @subpage xillver — how the xillver tables are used for the reflected spectrum.
-  - @ref xillver_angular_dependence — intensity vs. flux of the xillver spectra, and why every spectrum handed to
-    the relativistic convolution must be an intensity.
-
-### Returning radiation
-
-- @subpage returnrad — how the returning radiation is calculated (corona and thermal disk emission), with the
-  transfer function of Dauser et al. (2022). Subpages on the thermal disk emission (`relxillBB`):
-  - @ref returnrad_disk_emission — direct thermal emission and temperature profiles.
-  - @ref returnrad_normalizations — flux normalizations of the reflected returning radiation.
-  - @ref xillver_RTR — the xillverRTR table of the reflected returning radiation.
-
-### Tables and run-time setup
-
-- @subpage tables — the tables used by relxill, their content, and since which version they are used.
-  - @ref returnrad_table — content of the returning-radiation table.
-- @subpage environment_variables — environment variables that control relxill at run time.
+- @subpage returnrad_normalizations — flux normalizations in the
+  return-radiation reflection path (`calc_zone_xillver_reflected_intensity`).
+- @subpage xillver_angular_dependence — angular dependence of the xillver
+  spectra: intensity vs. flux, where the conversion is applied, and why every
+  spectrum handed to the relativistic convolution must be an intensity (xillver reflection, mirrored returning
+  radiation, direct disk emission).
+- @subpage xillver_RTR — the xillverRTR table of `relxillBB`: how the model
+  uses it, the radial zones, how its incident spectra are produced (`relxill-table`), and the changes needed for the
+  final table.
+- @subpage returnrad_disk_emission — direct thermal emission of the disk
+  in `relxillBB`: temperature profiles, their definition, how the direct and
+  the reflected radiation are calculated from the same emitted primary, and
+  their precision.
 
 ## API Reference
 
@@ -40,8 +34,7 @@ narrative-first and is not flooded with auto-generated stubs.
 ## Adding a Topic Page
 
 1. Create `doc/<topic>.md` starting with `# Title {#topic_anchor}`.
-2. Add a `- @subpage topic_anchor` line to its parent page: above for a new topic, or on the topic page it belongs
-   to (and an indented `@ref` line above).
+2. Add a `- @subpage topic_anchor` line above.
 3. Reference the page from the relevant function/file with
    `@see @ref topic_anchor`.
 
